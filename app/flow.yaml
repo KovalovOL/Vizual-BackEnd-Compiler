@@ -1,0 +1,18 @@
+flow:
+  name: hello_world
+
+nodes:
+  - id: http
+    type: http.trigger
+    config:
+      method: GET
+      path: /hello
+
+  - id: response
+    type: response.json
+    config:
+      body: "Hello world"
+
+edges:
+  - from: http
+    to: response
