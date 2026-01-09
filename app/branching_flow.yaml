@@ -16,6 +16,28 @@ nodes:
       type: not_equals # greater_equals, greater, less_equals, less, equals, not_equals
       left: age
       right: 22
+    
+  - id: branch2
+    type: condition
+    config:
+      type: not_equals # greater_equals, greater, less_equals, less, equals, not_equals
+      left: new_age
+      right: 22
+
+  - id: http2
+    type: http.trigger
+    config:
+      method: GET
+      path: /check-age-x2
+      body_schema:
+        age: int
+
+  - id: multiply_age
+    type: action.subtract
+    config:
+      input_field: age
+      output_field: new_age
+      factor: 2
 
   - id: adult_response
     type: response.json
@@ -36,5 +58,19 @@ edges:
     condition: true
     
   - from: branch
+    to: minor_response
+    condition: false
+
+  - from: http2
+    to: multiply_age
+
+  - from: multiply_age
+    to: branch2
+
+  - from: branch2
+    to: adult_response
+    condition: true
+    
+  - from: branch2
     to: minor_response
     condition: false

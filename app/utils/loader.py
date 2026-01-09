@@ -11,14 +11,9 @@ def load_flow(path: str) -> FlowIR:
         for n in raw["nodes"]
     }
 
-
     edges = [
         EdgeIR(e["from"], e["to"], e.get("condition"))
         for e in raw["edges"]
     ]
-
-    # # print(nodes)
-    # # print("\n\n")
-    # print(edges)
 
     return FlowIR(raw["flow"]["name"], nodes, edges)
