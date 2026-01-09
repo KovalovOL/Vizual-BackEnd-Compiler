@@ -1,6 +1,5 @@
 from dataclasses import dataclass
-from typing import Dict, List
-
+from typing import Dict, List, Optional
 
 @dataclass
 class NodeIR:
@@ -13,6 +12,7 @@ class NodeIR:
 class EdgeIR:
     source: str
     target: str
+    condition: Optional[bool] = None
 
 
 @dataclass
@@ -21,8 +21,5 @@ class FlowIR:
     nodes: Dict[str, NodeIR]
     edges: List[EdgeIR]
 
-    def next_node(self, node_id: str) -> NodeIR | None:
-        for edge in self.edges:
-            if edge.source == node_id:
-                return self.nodes[edge.target]
-        return None
+    def outgoing(self, node_id: str) -> list[EdgeIR]:
+        return [e for e in self.edges if e.source == node_id]

@@ -1,11 +1,11 @@
 
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI
 
 app = FastAPI()
-router = APIRouter()
 
-@router.get("/hello")
-async def handler():
-    return 'Hello world'
-
-app.include_router(router)
+@app.post('/check-age')
+async def handler(age: int):
+    if age >= 22:
+        return 'You are adult'
+    else:
+        return 'You are minor'

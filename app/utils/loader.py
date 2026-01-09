@@ -7,21 +7,18 @@ def load_flow(path: str) -> FlowIR:
         raw = yaml.safe_load(f)
 
     nodes = {
-        n["id"]: NodeIR(
-            id=n["id"],
-            type=n["type"],
-            config=n.get("config", {}),
-        )
+        n["id"]: NodeIR(n["id"], n["type"], n.get("config", {}))
         for n in raw["nodes"]
     }
 
+
     edges = [
-        EdgeIR(source=e["from"], target=e["to"])
+        EdgeIR(e["from"], e["to"], e.get("condition"))
         for e in raw["edges"]
     ]
 
-    return FlowIR(
-        name=raw["flow"]["name"],
-        nodes=nodes,
-        edges=edges,
-    )
+    # # print(nodes)
+    # # print("\n\n")
+    # print(edges)
+
+    return FlowIR(raw["flow"]["name"], nodes, edges)

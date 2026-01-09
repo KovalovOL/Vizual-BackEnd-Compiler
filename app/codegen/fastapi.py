@@ -1,34 +1,50 @@
+from app.codegen.ast import Function, If, Line
+from app.execution.model import ActionStep, BranchStep
 from app.nodes import NODE_REGISTRY
 
-
 class FastAPIGenerator:
-    def generate(self, exec_model) -> str:
-        handlers = []
 
-        for entry in exec_model.entrypoints:
-            handlers.append(self._generate_handler(entry))
+    def generate(self, model):
+        functions = []
 
-        return self._wrap_app(handlers)
+        for entry in model.entrypoints:
+            functions.append(self._emit_entry(entry))
 
-    def _generate_handler(self, entry) -> str:
-        trigger_cls = NODE_REGISTRY[entry.trigger.type]
-        trigger = trigger_cls(entry.trigger.config)
+        body = "\n\n".join(f.render() for f in functions)
 
-        body = [trigger.generate()]
-
-        for step in entry.steps:
-            cls = NODE_REGISTRY[step.node.type]
-            node = cls(step.node.config)
-            body.append(node.generate())
-
-        return "".join(body)
-
-    def _wrap_app(self, handlers: list[str]) -> str:
         return f"""
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI
 
 app = FastAPI()
-router = APIRouter()
-{''.join(handlers)}
-app.include_router(router)
+
+{body}
 """
+
+    def _emit_entry(self, entry):
+        schema = entry.trigger.config.get("body_schema", {})
+        args = ", ".join(f"{name}: {typ}" for name, typ in schema.items())
+        fn = Function(
+            name="handler",
+            args=args,
+        )
+        fn.decorator = f"@app.{entry.trigger.config['method'].lower()}('{entry.trigger.config['path']}')"
+        
+        self._emit_step(entry.root.next, fn.body)
+        return fn
+
+    def _emit_step(self, step, block):
+        if isinstance(step, ActionStep):
+            node = NODE_REGISTRY[step.node.type](step.node.config)
+            block.add(Line(node.generate()))
+
+            if step.next:
+                self._emit_step(step.next, block)
+
+        elif isinstance(step, BranchStep):
+            cond = step.node.config
+            expr = f"{cond['left']} >= {cond['right']}"
+            if_node = If(expr)
+            block.add(if_node)
+
+            self._emit_step(step.true_branch, if_node.true)
+            self._emit_step(step.false_branch, if_node.false)

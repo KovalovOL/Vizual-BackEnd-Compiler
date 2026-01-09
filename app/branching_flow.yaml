@@ -1,0 +1,40 @@
+flow:
+  name: age_check
+
+nodes:
+  - id: http
+    type: http.trigger
+    config:
+      method: POST
+      path: /check-age
+      body_schema:
+        age: int
+
+  - id: branch
+    type: condition
+    config:
+      type: greater_equal 
+      left: age
+      right: 22
+
+  - id: adult_response
+    type: response.json
+    config:
+      body: "You are adult"
+
+  - id: minor_response
+    type: response.json
+    config:
+      body: "You are minor"
+
+edges:
+  - from: http
+    to: branch
+
+  - from: branch
+    to: adult_response
+    condition: true
+    
+  - from: branch
+    to: minor_response
+    condition: false
