@@ -42,7 +42,24 @@ app = FastAPI()
 
         elif isinstance(step, BranchStep):
             cond = step.node.config
-            expr = f"{cond['left']} >= {cond['right']}"
+            
+            match step.node.config.get("type"):
+                case "equals":
+                    oper = "=="
+                case "not_equals":
+                    oper = "!="
+                case "greater_equals":
+                    oper = ">="
+                case "less_equals":
+                    oper = "<="
+                case "greater":
+                    oper = ">"
+                case "less":
+                    oper = "<"
+                case _:
+                    raise ValueError(f"Unknown condition type: {step.node.config.get('type')}")
+
+            expr = f"{cond['left']} {oper} {cond['right']}"
             if_node = If(expr)
             block.add(if_node)
 

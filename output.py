@@ -5,7 +5,7 @@ app = FastAPI()
 
 @app.post('/check-age')
 async def handler(age: int):
-    if age >= 22:
-        return 'You are adult'
+    if age != 22:
+        return "You are adult"
     else:
-        return 'You are minor'
+        return "You are minor"

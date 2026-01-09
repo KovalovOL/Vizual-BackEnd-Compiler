@@ -8,12 +8,12 @@ nodes:
       method: POST
       path: /check-age
       body_schema:
-        age: int
+        age: int 
 
   - id: branch
     type: condition
     config:
-      type: greater_equal 
+      type: not_equals # greater_equals, greater, less_equals, less, equals, not_equals
       left: age
       right: 22
 

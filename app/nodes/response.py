@@ -1,7 +1,9 @@
+from jinja2 import Template
+import json
 from app.nodes.base import Node
 
-
 class JsonResponseNode(Node):
-    def generate(self):
-        return f"return {repr(self.config['body'])}"
+    template = Template("return {{ body | tojson }}")  # tojson конвертує у валідний рядок Python/JSON
 
+    def generate(self):
+        return self.template.render(body=self.config["body"])
