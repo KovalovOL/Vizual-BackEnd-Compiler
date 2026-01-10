@@ -1,34 +1,64 @@
-from app.codegen.ast import Function, If, Line
+from app.codegen.ast import Function, If, Line, Block
 from app.execution.model import ActionStep, BranchStep
 from app.nodes import NODE_REGISTRY
 
 class FastAPIGenerator:
+    def __init__(self):
+        self.header = Block()
+        self.header.add(Line("from fastapi import FastAPI, Query, Path"))
+        self.header.add(Line("from pydantic import BaseModel"))
+        self.header.add(Line(""))
+        self.header.add(Line("app = FastAPI()"))
+        self.header.add(Line(""))
+
+        self.body_models = {}
 
     def generate(self, model):
-        functions = []
+        self.functions = []
 
         for entry in model.entrypoints:
-            functions.append(self._emit_entry(entry))
+            self.functions.append(self._emit_entry(entry))
 
-        body = "\n\n".join(f.render() for f in functions)
+        header = self.header.render()
+        funcs = "\n\n".join(fn.render() for fn in self.functions)
 
-        return f"""
-from fastapi import FastAPI
+        return f"{header}\n\n{funcs}"
 
-app = FastAPI()
+    def _emit_body_model(self, name, schema):
+        if name in self.body_models:
+            return
 
-{body}
-"""
+        self.body_models[name] = True
+
+        self.header.add(Line(f"class {name}(BaseModel):"))
+        for field, typ in schema.items():
+            self.header.add(Line(f"    {field}: {typ}"))
+        self.header.add(Line(""))
 
     def _emit_entry(self, entry):
-        schema = entry.trigger.config.get("body_schema", {})
-        args = ", ".join(f"{name}: {typ}" for name, typ in schema.items())
-        fn = Function(
-            name="handler",
-            args=args,
-        )
-        fn.decorator = f"@app.{entry.trigger.config['method'].lower()}('{entry.trigger.config['path']}')"
+        cfg = entry.trigger.config
+
+        query_params = cfg.get("query_params", {})
+        path_params  = cfg.get("path_params", {})
+        body_schema  = cfg.get("body_schema", {})
+
+        args = []
+
+        if body_schema:
+            body_model = f"{entry.trigger.id.capitalize()}Body"
+            self._emit_body_model(body_model, body_schema)
+            args.append(f"body: {body_model}")
         
+        for name, typ in path_params.items():
+            args.append(f"{name}: {typ} = Path(...)")
+
+        for name, typ in query_params.items():
+            args.append(f"{name}: {typ} = Query(...)")
+
+
+        fn = Function(entry.trigger.id, ", ".join(args))
+        fn.decorator = f"@app.{cfg['method'].lower()}('{cfg['path']}')"
+
         self._emit_step(entry.root.next, fn.body)
         return fn
 

@@ -1,19 +1,16 @@
-
-from fastapi import FastAPI
+from fastapi import FastAPI, Query, Path
+from pydantic import BaseModel
 
 app = FastAPI()
 
-@app.post('/check-age')
-async def handler(age: int):
-    if age != 22:
-        return "You are adult"
-    else:
-        return "You are minor"
+class HttpBody(BaseModel):
+    id: int
+    username: str
 
-@app.get('/check-age-x2')
-async def handler(age: int):
-    new_age = age - 2
-    if new_age != 22:
-        return "You are adult"
-    else:
-        return "You are minor"
+
+@app.get('/use_dict')
+async def http(body: HttpBody):
+    user_dict = { body.id: body.username }
+    user_dict["is_active"] = True
+    username_value = user_dict["username"]
+    return "Dict!!!"

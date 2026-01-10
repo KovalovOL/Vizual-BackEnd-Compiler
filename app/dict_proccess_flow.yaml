@@ -1,0 +1,51 @@
+flow:
+  name: hello_world
+
+nodes:
+  - id: http
+    type: http.trigger
+    config:
+      method: GET
+      path: /use_dict 
+      body_schema:
+        id: int
+        username: str
+
+  - id: dict_create
+    type: action.dict_create
+    config:
+      key: body.id
+      value: body.username
+      output_field: user_dict
+
+  - id: dict_update
+    type: action.dict_update
+    config:
+      dict: user_dict
+      key: "is_active"
+      value: True
+  
+  - id: dict_get
+    type: action.dict_get
+    config:
+      dict: user_dict
+      key: "username"
+      output_field: username_value
+
+  - id: response
+    type: response.json
+    config:
+      body: "Dict!!!"
+
+edges:
+  - from: http
+    to: dict_create
+
+  - from: dict_create
+    to: dict_update
+
+  - from: dict_update
+    to: dict_get
+
+  - from: dict_get
+    to: response

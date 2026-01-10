@@ -10,8 +10,6 @@ def build_execution_model(flow: FlowIR) -> ExecutionModel:
             root = build_step(flow, node)
             entrypoints.append(Entrypoint(node, root))
     
-    result = ExecutionModel(entrypoints)
-    print(result)
     return ExecutionModel(entrypoints)
 
 

@@ -7,8 +7,14 @@ nodes:
     config:
       method: POST
       path: /check-age
-      body_schema:
+      query_params:
         age: int 
+      path_params:
+        id: str
+      body_schema:
+        username: str
+        age: int
+        is_active: bool
 
   - id: branch
     type: condition
@@ -29,8 +35,12 @@ nodes:
     config:
       method: GET
       path: /check-age-x2
-      body_schema:
+      path_params:
         age: int
+      body_schema:
+        username2: str
+        age2: int
+        is_active2: bool
 
   - id: multiply_age
     type: action.subtract
