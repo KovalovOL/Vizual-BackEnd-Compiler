@@ -5,7 +5,7 @@ nodes:
   - id: http
     type: http.trigger
     config:
-      method: GET
+      method: POST
       path: /use_dict 
       body_schema:
         id: int
@@ -29,13 +29,16 @@ nodes:
     type: action.dict_get
     config:
       dict: user_dict
-      key: "username"
+      key: body.id
       output_field: username_value
 
   - id: response
     type: response.json
     config:
-      body: "Dict!!!"
+      body: 
+        message: "%Hello%"
+        dict: user_dict
+        username_value: username_value
 
 edges:
   - from: http
