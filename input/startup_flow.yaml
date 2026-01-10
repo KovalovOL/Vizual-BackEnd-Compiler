@@ -1,0 +1,46 @@
+flow:
+  name: hello_world
+
+nodes:
+  - id: http
+    type: http.trigger
+    config:
+      method: GET
+      path: /hello
+
+  - id: response
+    type: response.json
+    config:
+      body: "%Hello world%"
+
+
+  - id: startup
+    type: system.startup
+
+  - id: create_users
+    type: action.db_create
+    config:
+      table: users
+      columns:
+        id: INTEGER
+        username: TEXT
+        is_active: BOOLEAN
+
+  - id: create_orders
+    type: action.db_create
+    config:
+      table: orders
+      columns:
+        user_id: INTEGER
+        amount: INTEGER
+
+
+edges:
+  - from: http
+    to: response
+
+  - from: startup
+    to: create_users
+
+  - from: create_users
+    to: create_orders

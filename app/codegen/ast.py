@@ -6,14 +6,17 @@ class CodeNode:
 
 
 class Block(CodeNode):
-    def __init__(self):
+    def __init__(self, indent_delta=0):
         self.lines = []
+        self.indent_delta = indent_delta
 
     def add(self, node):
         self.lines.append(node)
 
     def render(self, indent=0):
-        return "\n".join(x.render(indent) for x in self.lines)
+        base = indent + self.indent_delta
+        return "\n".join(x.render(base) for x in self.lines)
+
 
 
 class Line(CodeNode):

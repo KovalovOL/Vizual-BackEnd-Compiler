@@ -1,0 +1,859 @@
+flow:
+  name: blog_service
+
+# ===============================
+# Startup (DB init)
+# ===============================
+nodes:
+  - id: system_startup
+    type: system.startup
+
+  - id: create_users_table
+    type: action.db_create
+    config:
+      table: users
+      columns:
+        id: INTEGER
+        username: TEXT
+        email: TEXT
+        is_active: BOOLEAN
+        created_at: TEXT
+
+  - id: create_posts_table
+    type: action.db_create
+    config:
+      table: posts
+      columns:
+        id: INTEGER
+        user_id: INTEGER
+        title: TEXT
+        content: TEXT
+        published: BOOLEAN
+        created_at: TEXT
+
+  - id: create_comments_table
+    type: action.db_create
+    config:
+      table: comments
+      columns:
+        id: INTEGER
+        post_id: INTEGER
+        user_id: INTEGER
+        content: TEXT
+        created_at: TEXT
+
+  - id: create_likes_table
+    type: action.db_create
+    config:
+      table: likes
+      columns:
+        post_id: INTEGER
+        user_id: INTEGER
+        created_at: TEXT
+
+  - id: create_default_admin
+    type: action.db_insert
+    config:
+      table: users
+      data:
+        id: 1
+        username: "%admin%"
+        email: "%admin@blog.com%"
+        is_active: True
+        created_at: "%2024-01-01 00:00:00%"
+
+# ===============================
+# User CRUD
+# ===============================
+
+  # Create User - POST /users
+  - id: create_user_http
+    type: http.trigger
+    config:
+      method: POST
+      path: /users
+      body_schema:
+        username: str
+        email: str
+
+  - id: generate_user_id
+    type: action.add
+    config:
+      input_field: 1000
+      factor: 1
+      output_field: new_id
+
+  - id: create_user_timestamp
+    type: action.dict_create
+    config:
+      key: "%now%"
+      value: "%2024-01-01 00:00:00%"
+      output_field: timestamp_dict
+
+  - id: get_timestamp
+    type: action.dict_get
+    config:
+      dict: timestamp_dict
+      key: "%now%"
+      output_field: created_at
+
+  - id: insert_new_user
+    type: action.db_insert
+    config:
+      table: users
+      data:
+        id: new_id
+        username: body.username
+        email: body.email
+        is_active: True
+        created_at: created_at
+
+  - id: create_user_response
+    type: response.json
+    config:
+      body:
+        status: "%created%"
+        id: new_id
+        username: body.username
+        email: body.email
+
+  # Get All Users - GET /users
+  - id: get_all_users_http
+    type: http.trigger
+    config:
+      method: GET
+      path: /users
+
+  - id: select_all_users
+    type: action.db_select
+    config:
+      table: users
+      output_field: users_list
+
+  - id: get_users_count
+    type: action.array_length
+    config:
+      array: users_list
+      output_field: total_users
+
+  - id: all_users_response
+    type: response.json
+    config:
+      body:
+        users: users_list
+        total: total_users
+
+  # Get User by ID - GET /users/{id}
+  - id: get_user_by_id_http
+    type: http.trigger
+    config:
+      method: GET
+      path: /users/{id}
+      path_params:
+        id: int
+
+  - id: select_user_by_id
+    type: action.db_select
+    config:
+      table: users
+      output_field: found_users
+      condition:
+        type: equals
+        left: "%id%"
+        right: id
+
+  - id: get_first_user_result
+    type: action.array_get
+    config:
+      array: found_users
+      index: 0
+      output_field: user
+
+  - id: check_user_exists
+    type: condition
+    config:
+      type: not_equals
+      left: user
+      right: None
+
+  - id: user_found_response
+    type: response.json
+    config:
+      body:
+        status: "%found%"
+        user: user
+
+  - id: user_not_found_response
+    type: response.json
+    config:
+      body:
+        error: "%User not found%"
+
+  # Update User - PUT /users/{id}
+  - id: update_user_http
+    type: http.trigger
+    config:
+      method: PUT
+      path: /users/{id}
+      path_params:
+        id: int
+      body_schema:
+        username: str
+        email: str
+
+  - id: update_user_check_exists
+    type: action.db_select
+    config:
+      table: users
+      output_field: user_to_update
+      condition:
+        type: equals
+        left: "%id%"
+        right: id
+
+  - id: get_user_from_array
+    type: action.array_get
+    config:
+      array: user_to_update
+      index: 0
+      output_field: existing_user
+
+  - id: check_user_exists_for_update
+    type: condition
+    config:
+      type: not_equals
+      left: existing_user
+      right: None
+
+  - id: update_user_not_found
+    type: response.json
+    config:
+      body:
+        error: "%User not found for update%"
+
+  - id: update_user_in_db
+    type: action.db_delete
+    config:
+      table: users
+      condition:
+        type: equals
+        left: "%id%"
+        right: id
+
+  - id: insert_updated_user
+    type: action.db_insert
+    config:
+      table: users
+      data:
+        id: id
+        username: body.username
+        email: body.email
+        is_active: True
+        created_at: "%2024-01-01 00:00:00%"
+
+  - id: update_user_response
+    type: response.json
+    config:
+      body:
+        status: "%updated%"
+        id: id
+        username: body.username
+        email: body.email
+
+  # Delete User - DELETE /users/{id}
+  - id: delete_user_http
+    type: http.trigger
+    config:
+      method: DELETE
+      path: /users/{id}
+      path_params:
+        id: int
+
+  - id: delete_user_from_db
+    type: action.db_delete
+    config:
+      table: users
+      condition:
+        type: equals
+        left: "%id%"
+        right: id
+
+  - id: delete_user_response
+    type: response.json
+    config:
+      body:
+        status: "%deleted%"
+        id: id
+
+# ===============================
+# Post CRUD
+# ===============================
+
+  # Create Post - POST /posts
+  - id: create_post_http
+    type: http.trigger
+    config:
+      method: POST
+      path: /posts
+      body_schema:
+        user_id: int
+        title: str
+        content: str
+
+  - id: generate_post_id
+    type: action.add
+    config:
+      input_field: 100
+      factor: 1
+      output_field: post_id
+
+  - id: insert_new_post
+    type: action.db_insert
+    config:
+      table: posts
+      data:
+        id: post_id
+        user_id: body.user_id
+        title: body.title
+        content: body.content
+        published: True
+        created_at: "%2024-01-01 00:00:00%"
+
+  - id: create_post_response
+    type: response.json
+    config:
+      body:
+        status: "%created%"
+        id: post_id
+        title: body.title
+        user_id: body.user_id
+
+  # Get All Posts - GET /posts
+  - id: get_all_posts_http
+    type: http.trigger
+    config:
+      method: GET
+      path: /posts
+
+  - id: select_all_posts
+    type: action.db_select
+    config:
+      table: posts
+      output_field: posts_list
+
+  - id: get_published_posts
+    type: action.array_create
+    config:
+      input_field: posts_list
+      output_field: published_posts
+
+  - id: get_published_count
+    type: action.array_length
+    config:
+      array: published_posts
+      output_field: published_count
+
+  - id: all_posts_response
+    type: response.json
+    config:
+      body:
+        posts: published_posts
+        count: published_count
+
+  # Get Post by ID - GET /posts/{id}
+  - id: get_post_by_id_http
+    type: http.trigger
+    config:
+      method: GET
+      path: /posts/{id}
+      path_params:
+        id: int
+
+  - id: select_post_by_id
+    type: action.db_select
+    config:
+      table: posts
+      output_field: found_posts
+      condition:
+        type: equals
+        left: "%id%"
+        right: id
+
+  - id: get_first_post_result
+    type: action.array_get
+    config:
+      array: found_posts
+      index: 0
+      output_field: post
+
+  - id: check_post_exists
+    type: condition
+    config:
+      type: not_equals
+      left: post
+      right: None
+
+  - id: post_found_response
+    type: response.json
+    config:
+      body:
+        status: "%found%"
+        post: post
+
+  - id: post_not_found_response
+    type: response.json
+    config:
+      body:
+        error: "%Post not found%"
+
+  # Get Posts by User - GET /users/{id}/posts
+  - id: get_user_posts_http
+    type: http.trigger
+    config:
+      method: GET
+      path: /users/{id}/posts
+      path_params:
+        id: int
+
+  - id: select_user_posts
+    type: action.db_select
+    config:
+      table: posts
+      output_field: user_posts
+      condition:
+        type: equals
+        left: "%user_id%"
+        right: id
+
+  - id: get_user_posts_count
+    type: action.array_length
+    config:
+      array: user_posts
+      output_field: user_posts_count
+
+  - id: user_posts_response
+    type: response.json
+    config:
+      body:
+        user_id: id
+        posts: user_posts
+        count: user_posts_count
+
+# ===============================
+# Comments
+# ===============================
+
+  # Add Comment - POST /posts/{id}/comments
+  - id: add_comment_http
+    type: http.trigger
+    config:
+      method: POST
+      path: /posts/{id}/comments
+      path_params:
+        id: int
+      body_schema:
+        user_id: int
+        content: str
+
+  - id: generate_comment_id
+    type: action.add
+    config:
+      input_field: 500
+      factor: 1
+      output_field: comment_id
+
+  - id: insert_comment
+    type: action.db_insert
+    config:
+      table: comments
+      data:
+        id: comment_id
+        post_id: id
+        user_id: body.user_id
+        content: body.content
+        created_at: "%2024-01-01 00:00:00%"
+
+  - id: add_comment_response
+    type: response.json
+    config:
+      body:
+        status: "%added%"
+        comment_id: comment_id
+        post_id: id
+        user_id: body.user_id
+
+  # Get Post Comments - GET /posts/{id}/comments
+  - id: get_post_comments_http
+    type: http.trigger
+    config:
+      method: GET
+      path: /posts/{id}/comments
+      path_params:
+        id: int
+
+  - id: select_post_comments
+    type: action.db_select
+    config:
+      table: comments
+      output_field: post_comments
+      condition:
+        type: equals
+        left: "%post_id%"
+        right: id
+
+  - id: get_comments_count
+    type: action.array_length
+    config:
+      array: post_comments
+      output_field: comments_count
+
+  - id: post_comments_response
+    type: response.json
+    config:
+      body:
+        post_id: id
+        comments: post_comments
+        count: comments_count
+
+# ===============================
+# Likes
+# ===============================
+
+  # Like Post - POST /posts/{id}/like
+  - id: like_post_http
+    type: http.trigger
+    config:
+      method: POST
+      path: /posts/{id}/like
+      path_params:
+        id: int
+      body_schema:
+        user_id: int
+
+  - id: insert_like
+    type: action.db_insert
+    config:
+      table: likes
+      data:
+        post_id: id
+        user_id: body.user_id
+        created_at: "%2024-01-01 00:00:00%"
+
+  - id: like_post_response
+    type: response.json
+    config:
+      body:
+        status: "%liked%"
+        post_id: id
+        user_id: body.user_id
+
+  # Get Post Likes Count - GET /posts/{id}/likes
+  - id: get_post_likes_http
+    type: http.trigger
+    config:
+      method: GET
+      path: /posts/{id}/likes
+      path_params:
+        id: int
+
+  - id: select_post_likes
+    type: action.db_select
+    config:
+      table: likes
+      output_field: likes_list
+      condition:
+        type: equals
+        left: "%post_id%"
+        right: id
+
+  - id: get_likes_count
+    type: action.array_length
+    config:
+      array: likes_list
+      output_field: likes_count
+
+  - id: post_likes_response
+    type: response.json
+    config:
+      body:
+        post_id: id
+        likes_count: likes_count
+
+# ===============================
+# Analytics
+# ===============================
+
+  # Get Blog Stats - GET /stats
+  - id: get_stats_http
+    type: http.trigger
+    config:
+      method: GET
+      path: /stats
+
+  - id: select_all_users_stats
+    type: action.db_select
+    config:
+      table: users
+      output_field: all_users
+
+  - id: select_all_posts_stats
+    type: action.db_select
+    config:
+      table: posts
+      output_field: all_posts
+
+  - id: select_all_comments_stats
+    type: action.db_select
+    config:
+      table: comments
+      output_field: all_comments
+
+  - id: select_all_likes_stats
+    type: action.db_select
+    config:
+      table: likes
+      output_field: all_likes
+
+  - id: count_total_users
+    type: action.array_length
+    config:
+      array: all_users
+      output_field: total_users_count
+
+  - id: count_total_posts
+    type: action.array_length
+    config:
+      array: all_posts
+      output_field: total_posts_count
+
+  - id: count_total_comments
+    type: action.array_length
+    config:
+      array: all_comments
+      output_field: total_comments_count
+
+  - id: count_total_likes
+    type: action.array_length
+    config:
+      array: all_likes
+      output_field: total_likes_count
+
+  - id: stats_response
+    type: response.json
+    config:
+      body:
+        users: total_users_count
+        posts: total_posts_count
+        comments: total_comments_count
+        likes: total_likes_count
+
+# ===============================
+# Edges
+# ===============================
+edges:
+  # Startup
+  - from: system_startup
+    to: create_users_table
+
+  - from: create_users_table
+    to: create_posts_table
+
+  - from: create_posts_table
+    to: create_comments_table
+
+  - from: create_comments_table
+    to: create_likes_table
+
+  - from: create_likes_table
+    to: create_default_admin
+
+  # Create User
+  - from: create_user_http
+    to: generate_user_id
+
+  - from: generate_user_id
+    to: create_user_timestamp
+
+  - from: create_user_timestamp
+    to: get_timestamp
+
+  - from: get_timestamp
+    to: insert_new_user
+
+  - from: insert_new_user
+    to: create_user_response
+
+  # Get All Users
+  - from: get_all_users_http
+    to: select_all_users
+
+  - from: select_all_users
+    to: get_users_count
+
+  - from: get_users_count
+    to: all_users_response
+
+  # Get User by ID
+  - from: get_user_by_id_http
+    to: select_user_by_id
+
+  - from: select_user_by_id
+    to: get_first_user_result
+
+  - from: get_first_user_result
+    to: check_user_exists
+
+  - from: check_user_exists
+    to: user_found_response
+    condition: true
+
+  - from: check_user_exists
+    to: user_not_found_response
+    condition: false
+
+  # Update User
+  - from: update_user_http
+    to: update_user_check_exists
+
+  - from: update_user_check_exists
+    to: get_user_from_array
+
+  - from: get_user_from_array
+    to: check_user_exists_for_update
+
+  - from: check_user_exists_for_update
+    to: update_user_not_found
+    condition: false
+
+  - from: check_user_exists_for_update
+    to: update_user_in_db
+    condition: true
+
+  - from: update_user_in_db
+    to: insert_updated_user
+
+  - from: insert_updated_user
+    to: update_user_response
+
+  # Delete User
+  - from: delete_user_http
+    to: delete_user_from_db
+
+  - from: delete_user_from_db
+    to: delete_user_response
+
+  # Create Post
+  - from: create_post_http
+    to: generate_post_id
+
+  - from: generate_post_id
+    to: insert_new_post
+
+  - from: insert_new_post
+    to: create_post_response
+
+  # Get All Posts
+  - from: get_all_posts_http
+    to: select_all_posts
+
+  - from: select_all_posts
+    to: get_published_posts
+
+  - from: get_published_posts
+    to: get_published_count
+
+  - from: get_published_count
+    to: all_posts_response
+
+  # Get Post by ID
+  - from: get_post_by_id_http
+    to: select_post_by_id
+
+  - from: select_post_by_id
+    to: get_first_post_result
+
+  - from: get_first_post_result
+    to: check_post_exists
+
+  - from: check_post_exists
+    to: post_found_response
+    condition: true
+
+  - from: check_post_exists
+    to: post_not_found_response
+    condition: false
+
+  # Get User Posts
+  - from: get_user_posts_http
+    to: select_user_posts
+
+  - from: select_user_posts
+    to: get_user_posts_count
+
+  - from: get_user_posts_count
+    to: user_posts_response
+
+  # Add Comment
+  - from: add_comment_http
+    to: generate_comment_id
+
+  - from: generate_comment_id
+    to: insert_comment
+
+  - from: insert_comment
+    to: add_comment_response
+
+  # Get Post Comments
+  - from: get_post_comments_http
+    to: select_post_comments
+
+  - from: select_post_comments
+    to: get_comments_count
+
+  - from: get_comments_count
+    to: post_comments_response
+
+  # Like Post
+  - from: like_post_http
+    to: insert_like
+
+  - from: insert_like
+    to: like_post_response
+
+  # Get Post Likes
+  - from: get_post_likes_http
+    to: select_post_likes
+
+  - from: select_post_likes
+    to: get_likes_count
+
+  - from: get_likes_count
+    to: post_likes_response
+
+  # Get Stats
+  - from: get_stats_http
+    to: select_all_users_stats
+
+  - from: select_all_users_stats
+    to: select_all_posts_stats
+
+  - from: select_all_posts_stats
+    to: select_all_comments_stats
+
+  - from: select_all_comments_stats
+    to: select_all_likes_stats
+
+  - from: select_all_likes_stats
+    to: count_total_users
+
+  - from: count_total_users
+    to: count_total_posts
+
+  - from: count_total_posts
+    to: count_total_comments
+
+  - from: count_total_comments
+    to: count_total_likes
+
+  - from: count_total_likes
+    to: stats_response

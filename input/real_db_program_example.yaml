@@ -1,0 +1,277 @@
+flow:
+  name: user_service
+
+
+# ===============================
+# Startup (DB init)
+# ===============================
+nodes:
+  - id: system_startup
+    type: system.startup
+
+  - id: create_users_table
+    type: action.db_create
+    config:
+      table: users
+      columns:
+        id: INTEGER
+        username: TEXT
+        is_active: BOOLEAN
+
+  - id: create_orders_table
+    type: action.db_create
+    config:
+      table: orders
+      columns:
+        user_id: INTEGER
+        amount: INTEGER
+
+
+# ===============================
+# Create user
+# POST /users
+# ===============================
+  - id: create_user_http
+    type: http.trigger
+    config:
+      method: POST
+      path: /users
+      body_schema:
+        id: int
+        username: str
+
+  - id: insert_user
+    type: action.db_insert
+    config:
+      table: users
+      data:
+        id: body.id
+        username: body.username
+        is_active: True
+
+  - id: create_user_response
+    type: response.json
+    config:
+      body:
+        status: "%created%"
+        id: body.id
+        username: body.username
+
+
+# ===============================
+# Get user by id
+# GET /users/{id}
+# ===============================
+  - id: get_user_http
+    type: http.trigger
+    config:
+      method: GET
+      path: /users/{id}
+      path_params:
+        id: int
+
+  - id: select_user
+    type: action.db_select
+    config:
+      table: users
+      output_field: users
+      condition:
+        type: equals
+        left: "%id%"
+        right: id
+
+  - id: get_first_user
+    type: action.array_get
+    config:
+      array: users
+      index: 0
+      output_field: user
+
+  - id: user_exists
+    type: condition
+    config:
+      type: not_equals
+      left: user
+      right: None
+
+  - id: user_not_found
+    type: response.json
+    config:
+      body:
+        error: "%User not found%"
+
+  - id: get_username
+    type: action.dict_get
+    config:
+      dict: user
+      key: "username"
+      output_field: username
+
+  - id: get_is_active
+    type: action.dict_get
+    config:
+      dict: user
+      key: "is_active"
+      output_field: is_active
+
+  - id: active_check
+    type: condition
+    config:
+      type: equals
+      left: is_active
+      right: True
+
+  - id: active_response
+    type: response.json
+    config:
+      body:
+        id: id
+        username: username
+        status: "%active%"
+
+  - id: inactive_response
+    type: response.json
+    config:
+      body:
+        id: id
+        username: username
+        status: "%inactive%"
+
+
+# ===============================
+# Add order
+# POST /users/{id}/orders
+# ===============================
+  - id: add_order_http
+    type: http.trigger
+    config:
+      method: POST
+      path: /users/{id}/orders
+      path_params:
+        id: int
+      body_schema:
+        amount: int
+
+  - id: insert_order
+    type: action.db_insert
+    config:
+      table: orders
+      data:
+        user_id: id
+        amount: body.amount
+
+  - id: add_order_response
+    type: response.json
+    config:
+      body:
+        user_id: id
+        added_amount: body.amount
+
+
+# ===============================
+# Get orders count
+# GET /users/{id}/total
+# ===============================
+  - id: total_http
+    type: http.trigger
+    config:
+      method: GET
+      path: /users/{id}/total
+      path_params:
+        id: int
+
+  - id: select_orders
+    type: action.db_select
+    config:
+      table: orders
+      output_field: orders
+      condition:
+        type: equals
+        left: "%user_id%"
+        right: id
+
+  - id: orders_count
+    type: action.array_length
+    config:
+      array: orders
+      output_field: count
+
+  - id: total_response
+    type: response.json
+    config:
+      body:
+        user_id: id
+        orders_count: count
+
+
+# ===============================
+# Edges
+# ===============================
+edges:
+
+# startup
+  - from: system_startup
+    to: create_users_table
+
+  - from: create_users_table
+    to: create_orders_table
+
+
+# create user
+  - from: create_user_http
+    to: insert_user
+
+  - from: insert_user
+    to: create_user_response
+
+
+# get user
+  - from: get_user_http
+    to: select_user
+
+  - from: select_user
+    to: get_first_user
+
+  - from: get_first_user
+    to: user_exists
+
+  - from: user_exists
+    to: user_not_found
+    condition: false
+
+  - from: user_exists
+    to: get_username
+    condition: true
+
+  - from: get_username
+    to: get_is_active
+
+  - from: get_is_active
+    to: active_check
+
+  - from: active_check
+    to: active_response
+    condition: true
+
+  - from: active_check
+    to: inactive_response
+    condition: false
+
+
+# add order
+  - from: add_order_http
+    to: insert_order
+
+  - from: insert_order
+    to: add_order_response
+
+
+# total
+  - from: total_http
+    to: select_orders
+
+  - from: select_orders
+    to: orders_count
+
+  - from: orders_count
+    to: total_response

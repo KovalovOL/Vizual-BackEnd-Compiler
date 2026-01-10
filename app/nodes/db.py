@@ -10,48 +10,103 @@ class DbInsertNode(Node):
     def generate(self):
         table = self.config["table"]
         data = self.config["data"]
+        
+        def compile_insert_value(v):
+            if isinstance(v, str):
+                # %value% → string literal (без %)
+                if v.startswith("%") and v.endswith("%"):
+                    return repr(v[1:-1])
+                
+                # Все інше → змінна Python (як у right частині condition)
+                return v  # буде вставлено як змінна
+            
+            if isinstance(v, bool):
+                return repr(v)
+            
+            if v is None:
+                return "None"
+            
+            return repr(v)
+        
+        items = {}
+        for k, v in data.items():
+            items[k] = compile_insert_value(v)
+        
+        # Формуємо рядок вручну, щоб уникнути зайвих лапок
+        items_str = "{"
+        for k, v in items.items():
+            items_str += f"'{k}': {v}, "
+        items_str = items_str.rstrip(", ") + "}"
+        
+        return f"insert('{table}', {items_str})"
 
-        # перетворюємо ключі, які починаються на body./query./path. у валідні змінні
-        def emit_val(v):
-            if isinstance(v, str) and v.startswith(("body.", "query.", "path.")):
-                return v.replace(".", ".")  # body.id → body.id у Python
-            return repr(v)  # інші літерали "строка" → "строка", True → True
 
-        items = {k: emit_val(v) for k, v in data.items()}
-        return f"insert('{table}', {items})"
 
-class DbSelectNode(Node):
-    def generate(self):
-        table = self.config["table"]
-        cols = self.config.get("columns")
-        where = self.config.get("where")
-        out = self.config.get("output_field")
+OP_MAP = {
+    "equals": "=",
+    "not_equals": "!=",
+    "greater": ">",
+    "greater_equals": ">=",
+    "less": "<",
+    "less_equals": "<="
+}
 
-        # якщо where вказано, перетворюємо body.id → body.id
-        if where and isinstance(where, str):
-            where = where.replace("body.", "body.").replace("query.", "query.").replace("path.", "path.")
+def compile_sql_side(val, is_left: bool):
+    """
+    LEFT  → SQL identifier
+    RIGHT → Python value
+    """
+    if isinstance(val, str):
+        val = val.strip()
 
-        cols_str = cols if cols else None
+        # %column% → SQL column name
+        if val.startswith("%") and val.endswith("%"):
+            return val[1:-1]
 
-        if out:
-            return f"{out} = select('{table}', columns={cols_str}, where={repr(where) if where else None})"
-        return f"select('{table}', columns={cols_str}, where={repr(where) if where else None})"
+        # quoted string → SQL literal
+        if val.startswith(("'", '"')):
+            return val
+
+        # Python variable → f-string
+        return f"{{{val}}}"
+
+    if isinstance(val, bool):
+        return "1" if val else "0"
+
+    return str(val)
 
 
 class DbDeleteNode(Node):
     def generate(self):
         table = self.config["table"]
-        where = self.config.get("where")
+        cond = self.config.get("condition")
 
-        # Якщо where заданий, підставляємо body/query/path як Python вираз
-        if where and isinstance(where, str):
-            where_expr = where
-            for prefix in ("body.", "query.", "path."):
-                where_expr = where_expr.replace(prefix, prefix)  # для Python це просто body.id → body.id
-            # wrap в SQL рядок для db_ops
-            where_str = f"f\"{where_expr}\""
+        if cond:
+            op = OP_MAP[cond["type"]]
+            left = compile_sql_side(cond["left"], True)
+            right = compile_sql_side(cond["right"], False)
+            where = f'f"{left} {op} {right}"'
         else:
-            where_str = "None"
+            where = "None"
 
-        return f"delete('{table}', where={where_str})"
+        return f"delete('{table}', where={where})"
 
+
+class DbSelectNode(Node):
+    def generate(self):
+        table = self.config["table"]
+        out = self.config.get("output_field")
+        cond = self.config.get("condition")
+
+        print("COND", cond)
+        if cond:
+            op = OP_MAP[cond["type"]]
+            left = compile_sql_side(cond["left"], True)
+            right = compile_sql_side(cond["right"], False)
+            where = f'f"{left} {op} {right}"'
+        else:
+            where = "None"
+
+        if out:
+            return f"{out} = select('{table}', where={where})"
+        return f"select('{table}', where={where})"

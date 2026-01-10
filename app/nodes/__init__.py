@@ -1,7 +1,7 @@
 from app.nodes.response import JsonResponseNode
 from app.nodes.action import MultiplyNode, AddNode, SubtractNode, DivideNode
 from app.nodes.dict import DictCreateNode, DictUpdateNode, DictGetNode
-from app.nodes.array import ArrayCreateNode, ArrayAppendNode, ArrayPopNode, ArrayInsertNode, ArrayLengthNode
+from app.nodes.array import ArrayCreateNode, ArrayAppendNode, ArrayPopNode, ArrayInsertNode, ArrayLengthNode, ArrayGetNode
 from app.nodes.db import DbCreateNode, DbInsertNode, DbSelectNode, DbDeleteNode
 
 NODE_REGISTRY = {
@@ -20,6 +20,7 @@ NODE_REGISTRY = {
     "action.array_append": ArrayAppendNode,
     "action.array_pop": ArrayPopNode,
     "action.array_insert": ArrayInsertNode,
+    "action.array_get": ArrayGetNode,
     "action.array_length": ArrayLengthNode,
 
     "action.db_create": DbCreateNode,

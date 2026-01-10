@@ -11,6 +11,7 @@ class FastAPIGenerator:
         self.header.add(Line(""))
         self.header.add(Line("app = FastAPI()"))
         self.header.add(Line(""))
+        self.startup = Block()
 
         self.body_models = {}
 
@@ -18,12 +19,17 @@ class FastAPIGenerator:
         self.functions = []
 
         for entry in model.entrypoints:
-            self.functions.append(self._emit_entry(entry))
+            print(entry.trigger.type)
+            if entry.trigger.type == "system.startup":
+                self._emit_startup(entry)
+            else:
+                self.functions.append(self._emit_entry(entry))
 
         header = self.header.render()
+        startup = self.startup.render()
         funcs = "\n\n".join(fn.render() for fn in self.functions)
 
-        return f"{header}\n\n{funcs}"
+        return f"{header}\n\n{startup}\n\n{funcs}"
 
     def _emit_body_model(self, name, schema):
         if name in self.body_models:
@@ -35,6 +41,16 @@ class FastAPIGenerator:
         for field, typ in schema.items():
             self.header.add(Line(f"    {field}: {typ}"))
         self.header.add(Line(""))
+    
+    def _emit_startup(self, entry):
+        self.startup.add(Line("@app.on_event(\"startup\")"))
+        self.startup.add(Line("def __system_startup():"))
+
+        body = Block(indent_delta=4)
+        self._emit_step(entry.root.next, body)
+
+        self.startup.add(body)
+        self.startup.add(Line(""))
 
     def _emit_entry(self, entry):
         cfg = entry.trigger.config

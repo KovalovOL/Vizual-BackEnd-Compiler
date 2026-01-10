@@ -35,3 +35,11 @@ class ArrayLengthNode(Node):
         arr = self.config["array"]
         out = self.config["output_field"]
         return f"{out} = len({arr})"
+    
+class ArrayGetNode(Node):
+    def generate(self):
+        arr = self.config["array"]
+        idx = self.config["index"]
+        out = self.config["output_field"]
+
+        return f"{out} = {arr}[{idx}] if {idx} < len({arr}) else None"

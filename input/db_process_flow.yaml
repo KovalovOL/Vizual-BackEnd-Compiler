@@ -7,6 +7,8 @@ nodes:
     config:
       method: GET
       path: /hello
+      path_params:
+        id: int 
 
   - id: create_table
     type: action.db_create
@@ -31,13 +33,20 @@ nodes:
     config:
       table: users
       output_field: users_list
+      condition: 
+        type: equals # greater_equals, greater, less_equals, less, equals, not_equals
+        left: "%id%"
+        right: id
 
 
   - id: delete_user
     type: action.db_delete
     config:
       table: users
-      where: "id = body.id"
+      condition: 
+        type: equals # greater_equals, greater, less_equals, less, equals, not_equals
+        left: "%id%"
+        right: id
   
   - id: response
     type: response.json

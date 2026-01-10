@@ -6,7 +6,7 @@ def build_execution_model(flow: FlowIR) -> ExecutionModel:
     entrypoints = []
 
     for node in flow.nodes.values():
-        if node.type == "http.trigger":
+        if node.type == "http.trigger" or node.type == "system.startup":
             root = build_step(flow, node)
             entrypoints.append(Entrypoint(node, root))
     

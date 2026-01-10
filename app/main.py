@@ -6,7 +6,7 @@ from app.codegen.fastapi import FastAPIGenerator
 
 
 BASE_DIR = pathlib.Path(__file__).parent
-flow_path = BASE_DIR / "../input/db_process_flow.yaml"
+flow_path = BASE_DIR / "../input/real_db_program2_flow.yaml"
 
 flow = load_flow(flow_path)
 exec_model = build_execution_model(flow)
