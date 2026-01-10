@@ -1,0 +1,71 @@
+flow:
+  name: hello_world
+
+nodes:
+  - id: http
+    type: http.trigger
+    config:
+      method: POST
+      path: /array_process
+      query_params:
+        numbers: list[int]
+
+  - id: create_array
+    type: action.array_create
+    config:
+      input_field: numbers
+      output_field: new_array
+
+  - id: append_array
+    type: action.array_append
+    config:
+      array: new_array
+      value: 100
+      output_field: new_array #Can be omitted, if omitted, it will update the same array
+    
+  - id: pop_array
+    type: action.array_pop
+    config:
+      array: new_array
+      index: 2 #Can be omitted, if omitted, it will pop the last element
+      output_field: new_array #Can be omitted, if omitted, it will update the same array
+      
+  - id: insert_array
+    type: action.array_insert
+    config:
+      array: new_array
+      index: 1
+      value: 50
+      output_field: new_array
+
+  - id: get_lenth_array
+    type: action.array_length
+    config:
+      array: new_array
+      output_field: array_length
+
+  - id: response
+    type: response.json
+    config:
+      body: 
+        modified_array: new_array
+        array_length: array_length
+
+edges:
+  - from: http
+    to: create_array
+
+  - from: create_array
+    to: append_array
+
+  - from: append_array
+    to: pop_array
+
+  - from: pop_array
+    to: insert_array
+
+  - from: insert_array
+    to: get_lenth_array
+
+  - from: get_lenth_array
+    to: response

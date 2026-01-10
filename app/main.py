@@ -6,7 +6,7 @@ from app.codegen.fastapi import FastAPIGenerator
 
 
 BASE_DIR = pathlib.Path(__file__).parent
-flow_path = BASE_DIR / "dict_proccess_flow.yaml"
+flow_path = BASE_DIR / "../input/array_process_flow.yaml"
 
 flow = load_flow(flow_path)
 exec_model = build_execution_model(flow)
@@ -14,7 +14,8 @@ exec_model = build_execution_model(flow)
 generator = FastAPIGenerator()
 code = generator.generate(exec_model)
 
-with open("output.py", "w") as f:
+save_path = BASE_DIR / "../output/output.py"
+with open(save_path, "w") as f:
     f.write(code)
 
 print("Generated output.py")
