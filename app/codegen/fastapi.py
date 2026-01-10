@@ -19,7 +19,6 @@ class FastAPIGenerator:
         self.functions = []
 
         for entry in model.entrypoints:
-            print(entry.trigger.type)
             if entry.trigger.type == "system.startup":
                 self._emit_startup(entry)
             else:

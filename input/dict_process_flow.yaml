@@ -22,7 +22,7 @@ nodes:
     type: action.dict_update
     config:
       dict: user_dict
-      key: "is_active"
+      key: "%is_active%"
       value: True
   
   - id: dict_get

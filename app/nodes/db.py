@@ -17,8 +17,7 @@ class DbInsertNode(Node):
                 if v.startswith("%") and v.endswith("%"):
                     return repr(v[1:-1])
                 
-                # Все інше → змінна Python (як у right частині condition)
-                return v  # буде вставлено як змінна
+                return v
             
             if isinstance(v, bool):
                 return repr(v)
@@ -32,7 +31,6 @@ class DbInsertNode(Node):
         for k, v in data.items():
             items[k] = compile_insert_value(v)
         
-        # Формуємо рядок вручну, щоб уникнути зайвих лапок
         items_str = "{"
         for k, v in items.items():
             items_str += f"'{k}': {v}, "
@@ -59,15 +57,15 @@ def compile_sql_side(val, is_left: bool):
     if isinstance(val, str):
         val = val.strip()
 
-        # %column% → SQL column name
+        # %column% -> SQL column name
         if val.startswith("%") and val.endswith("%"):
             return val[1:-1]
 
-        # quoted string → SQL literal
+        # quoted string -> SQL literal
         if val.startswith(("'", '"')):
             return val
 
-        # Python variable → f-string
+        # Python variable -> f-string
         return f"{{{val}}}"
 
     if isinstance(val, bool):
@@ -98,7 +96,6 @@ class DbSelectNode(Node):
         out = self.config.get("output_field")
         cond = self.config.get("condition")
 
-        print("COND", cond)
         if cond:
             op = OP_MAP[cond["type"]]
             left = compile_sql_side(cond["left"], True)

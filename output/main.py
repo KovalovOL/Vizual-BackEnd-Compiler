@@ -37,8 +37,8 @@ def __system_startup():
 @app.post('/users')
 async def create_user_http(body: Create_user_httpBody):
     new_id = 1000 + 1
-    timestamp_dict = { "now": "2024-01-01 00:00:00" }
-    created_at = timestamp_dict["now"]
+    timestamp_dict = { 'now': '2024-01-01 00:00:00' }
+    created_at = timestamp_dict['now']
     insert('users', {'id': new_id, 'username': body.username, 'email': body.email, 'is_active': True, 'created_at': created_at})
     return {"status": "created", "id": new_id, "username": body.username, "email": body.email}
 
