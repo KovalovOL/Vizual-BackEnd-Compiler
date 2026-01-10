@@ -52,12 +52,12 @@ nodes:
   - id: adult_response
     type: response.json
     config:
-      body: "You are adult"
+      body: "%You are adult%"
 
   - id: minor_response
     type: response.json
     config:
-      body: "You are minor"
+      body: "%You are minor%"
 
 edges:
   - from: http

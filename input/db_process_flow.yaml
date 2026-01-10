@@ -1,0 +1,61 @@
+flow:
+  name: hello_world
+
+nodes:
+  - id: http
+    type: http.trigger
+    config:
+      method: GET
+      path: /hello
+
+  - id: create_table
+    type: action.db_create
+    config:
+      table: users
+      columns:
+        id: INTEGER
+        username: TEXT
+        is_active: BOOLEAN
+
+  - id: insert_user
+    type: action.db_insert
+    config:
+      table: users
+      data:
+        id: body.id
+        username: body.username
+        is_active: True
+
+  - id: get_users
+    type: action.db_select
+    config:
+      table: users
+      output_field: users_list
+
+
+  - id: delete_user
+    type: action.db_delete
+    config:
+      table: users
+      where: "id = body.id"
+  
+  - id: response
+    type: response.json
+    config:
+      body: users_list
+
+edges:
+  - from: http
+    to: create_table
+
+  - from: create_table
+    to: insert_user
+
+  - from: insert_user
+    to: get_users
+
+  - from: get_users
+    to: delete_user
+
+  - from: delete_user
+    to: response

@@ -7,6 +7,7 @@ class FastAPIGenerator:
         self.header = Block()
         self.header.add(Line("from fastapi import FastAPI, Query, Path"))
         self.header.add(Line("from pydantic import BaseModel"))
+        self.header.add(Line("from output.db_ops import create_table, insert, select, delete"))
         self.header.add(Line(""))
         self.header.add(Line("app = FastAPI()"))
         self.header.add(Line(""))

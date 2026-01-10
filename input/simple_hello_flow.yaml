@@ -11,7 +11,7 @@ nodes:
   - id: response
     type: response.json
     config:
-      body: "Hello world"
+      body: "%Hello world%"
 
 edges:
   - from: http
