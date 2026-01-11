@@ -6,11 +6,20 @@ import shutil
 import docker
 from fastapi import FastAPI, UploadFile, HTTPException
 from fastapi.responses import RedirectResponse, JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
+
 import yaml
 import time
 
 BASE_DIR = pathlib.Path(__file__).parent
 app = FastAPI(title="YAML-to-Docker Compiler")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # Docker клієнт
 docker_client = docker.from_env()
