@@ -1,4 +1,7 @@
 PyYAML
 fastapi
-uvicorn
+uvicorn[standard]
+docker
+pyyaml
 jinja2
+python-multipart
